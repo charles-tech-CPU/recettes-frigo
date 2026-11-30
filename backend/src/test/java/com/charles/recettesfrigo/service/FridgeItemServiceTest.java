@@ -7,8 +7,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.charles.recettesfrigo.domain.FridgeItem;
+import com.charles.recettesfrigo.dto.FridgeConsumeResultDto;
 import com.charles.recettesfrigo.dto.FridgeItemCreateDto;
 import com.charles.recettesfrigo.dto.FridgeItemDto;
+import com.charles.recettesfrigo.dto.ShoppingItemDto;
+import com.charles.recettesfrigo.dto.ShoppingItemsAddDto;
 import com.charles.recettesfrigo.repository.FridgeItemRepository;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.List;
@@ -24,6 +27,9 @@ class FridgeItemServiceTest {
 
     @Mock
     private FridgeItemRepository fridgeItemRepository;
+
+    @Mock
+    private ShoppingItemService shoppingItemService;
 
     @InjectMocks
     private FridgeItemService fridgeItemService;
@@ -115,5 +121,35 @@ class FridgeItemServiceTest {
                 new FridgeItemCreateDto("Yaourt", "4 pièces", null, java.time.LocalDate.of(2026, 10, 20)));
 
         assertThat(dto.expiresOn()).isEqualTo(java.time.LocalDate.of(2026, 10, 20));
+    }
+
+    @Test
+    void unIngredientFiniPartDuFrigoVersLaListeDeCourses() {
+        FridgeItem tomates = item(4L, "Tomates", "2 pièces", "Légumes");
+        when(fridgeItemRepository.findById(4L)).thenReturn(Optional.of(tomates));
+        ShoppingItemDto article = new ShoppingItemDto(9L, "Tomates", null, null, false);
+        when(shoppingItemService.addAll(any(ShoppingItemsAddDto.class))).thenReturn(List.of(article));
+
+        FridgeConsumeResultDto result = fridgeItemService.consume(4L);
+
+        verify(fridgeItemRepository).delete(tomates);
+        verify(shoppingItemService)
+                .addAll(new ShoppingItemsAddDto(List.of(new ShoppingItemsAddDto.Item("Tomates", null, null))));
+        assertThat(result.shoppingItem()).isEqualTo(article);
+    }
+
+    @Test
+    void unIngredientDejaAAcheterNEstPasAjouteDeuxFois() {
+        when(fridgeItemRepository.findById(4L)).thenReturn(Optional.of(item(4L, "Lait", null, null)));
+        when(shoppingItemService.addAll(any(ShoppingItemsAddDto.class))).thenReturn(List.of());
+
+        assertThat(fridgeItemService.consume(4L).shoppingItem()).isNull();
+    }
+
+    @Test
+    void consommerUnIngredientInconnuEchoue() {
+        when(fridgeItemRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> fridgeItemService.consume(99L)).isInstanceOf(EntityNotFoundException.class);
     }
 }

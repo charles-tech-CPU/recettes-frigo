@@ -1,20 +1,26 @@
 package com.charles.recettesfrigo.service;
 
 import com.charles.recettesfrigo.domain.FridgeItem;
+import com.charles.recettesfrigo.dto.FridgeConsumeResultDto;
 import com.charles.recettesfrigo.dto.FridgeItemCreateDto;
 import com.charles.recettesfrigo.dto.FridgeItemDto;
+import com.charles.recettesfrigo.dto.ShoppingItemDto;
+import com.charles.recettesfrigo.dto.ShoppingItemsAddDto;
 import com.charles.recettesfrigo.repository.FridgeItemRepository;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class FridgeItemService {
 
     private final FridgeItemRepository fridgeItemRepository;
+    private final ShoppingItemService shoppingItemService;
 
-    public FridgeItemService(FridgeItemRepository fridgeItemRepository) {
+    public FridgeItemService(FridgeItemRepository fridgeItemRepository, ShoppingItemService shoppingItemService) {
         this.fridgeItemRepository = fridgeItemRepository;
+        this.shoppingItemService = shoppingItemService;
     }
 
     public List<FridgeItemDto> findAll() {
@@ -41,6 +47,21 @@ public class FridgeItemService {
 
     public void delete(Long id) {
         fridgeItemRepository.deleteById(id);
+    }
+
+    /**
+     * Ingredient fini : retire du frigo et ajoute a la liste de courses, d'un seul coup.
+     * Pas d'article en double s'il est deja a acheter (shoppingItem null dans ce cas).
+     */
+    @Transactional
+    public FridgeConsumeResultDto consume(Long id) {
+        FridgeItem item = fridgeItemRepository
+                .findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Ingredient introuvable: " + id));
+        fridgeItemRepository.delete(item);
+        List<ShoppingItemDto> added = shoppingItemService.addAll(
+                new ShoppingItemsAddDto(List.of(new ShoppingItemsAddDto.Item(item.getName(), null, null))));
+        return new FridgeConsumeResultDto(added.isEmpty() ? null : added.get(0));
     }
 
     /** Le nom est unique en base : message clair plutot qu'une erreur 500 sur la contrainte. */

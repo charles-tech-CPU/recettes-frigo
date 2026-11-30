@@ -1,26 +1,32 @@
 <template>
   <h2 style="margin:0">Liste de courses</h2>
   <p class="intro">
-    Coche au fur et à mesure dans le magasin, puis range tes achats dans le frigo d'un seul geste.
-    Depuis une recette, le bouton 🛒 ajoute ce qui te manque.
+    Ce que tu as fini dans le frigo arrive ici tout seul. Coche au fur et à mesure dans le magasin,
+    puis range tes achats dans le frigo d'un seul geste. Depuis une recette, le bouton 🛒 ajoute ce qui te manque.
   </p>
 
-  <form class="add-row" @submit.prevent="addManual">
-    <input v-model="newName" class="name" maxlength="80" placeholder="Article (ex : Lait)" aria-label="Article" />
-    <input v-model="newQuantity" class="qty" maxlength="80" placeholder="Quantité" aria-label="Quantité" />
-    <button type="submit" :disabled="!newName.trim() || adding">+ Ajouter</button>
-  </form>
+  <button type="button" class="picker-toggle" :class="{ secondary: pickerOpen }" :aria-expanded="pickerOpen" @click="pickerOpen = !pickerOpen">
+    {{ pickerOpen ? '✕ Fermer la grille' : '➕ Ajouter des articles' }}
+  </button>
+  <FoodPicker
+    v-if="pickerOpen"
+    title="Touche un aliment pour l'ajouter aux courses"
+    owned-label="déjà sur la liste"
+    :existing-items="toBuy"
+    :action="addFromGrid"
+  />
 
   <p v-if="error" class="error">{{ error }}</p>
   <p v-if="message" class="ok">{{ message }}</p>
   <p v-if="loaded && !items.length && !error" class="empty-hint">
-    Liste vide. Ajoute un article ici, ou les ingrédients manquants depuis une recette.
+    Liste vide. Touche « Ajouter des articles », ou ajoute les ingrédients manquants depuis une recette.
   </p>
 
   <ul v-if="toBuy.length" class="list">
     <li v-for="item in toBuy" :key="item.id" class="article">
       <label>
         <input type="checkbox" :checked="item.checked" @change="toggle(item)" />
+        <FoodImage :food="foodOf(item.name)" :size="40" />
         <span class="article-text">
           <span class="article-name">{{ item.name }}</span>
           <span v-if="item.quantity" class="article-qty">{{ item.quantity }}</span>
@@ -45,6 +51,7 @@
       <li v-for="item in bought" :key="item.id" class="article checked">
         <label>
           <input type="checkbox" :checked="item.checked" @change="toggle(item)" />
+          <FoodImage :food="foodOf(item.name)" :size="40" />
           <span class="article-text">
             <span class="article-name">{{ item.name }}</span>
             <span v-if="item.quantity" class="article-qty">{{ item.quantity }}</span>
@@ -59,15 +66,18 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import api from '../services/api'
+import FoodImage from '../components/FoodImage.vue'
+import FoodPicker from '../components/FoodPicker.vue'
+import { foodOf } from '../ingredients'
 import { storeInFridge } from '../shopping'
+import { showToast } from '../toast'
 
 const items = ref([])
 const loaded = ref(false)
 const error = ref('')
 const message = ref('')
-const newName = ref('')
-const newQuantity = ref('')
-const adding = ref(false)
+// Grille d'ajout ouverte d'office quand la liste est vide (voir load)
+const pickerOpen = ref(false)
 const storing = ref(false)
 
 const toBuy = computed(() => items.value.filter(i => !i.checked))
@@ -76,6 +86,7 @@ const bought = computed(() => items.value.filter(i => i.checked))
 async function load() {
   try {
     items.value = await api.getShoppingItems()
+    if (!loaded.value && !items.value.length) pickerOpen.value = true
     error.value = ''
   } catch {
     error.value = 'Impossible de charger la liste de courses.'
@@ -84,21 +95,16 @@ async function load() {
   }
 }
 
-async function addManual() {
-  if (!newName.value.trim()) return
-  adding.value = true
+// Un tap dans la grille : ajoute l'article (rien s'il est deja a acheter), avec "Annuler"
+async function addFromGrid(food) {
   message.value = ''
-  try {
-    const added = await api.addShoppingItems([{ name: newName.value.trim(), quantity: newQuantity.value.trim() || null }])
-    if (!added.length) message.value = `« ${newName.value.trim()} » est déjà dans la liste.`
-    newName.value = ''
-    newQuantity.value = ''
-    await load()
-  } catch (e) {
-    error.value = e.response?.data?.error ?? "Impossible d'ajouter cet article."
-  } finally {
-    adding.value = false
+  const added = await api.addShoppingItems([{ name: food.name, quantity: null, recipeTitle: null }])
+  if (!added.length) {
+    showToast(`${food.name} est déjà sur la liste`)
+    return
   }
+  items.value = [...items.value, ...added]
+  showToast(`${food.name} ajouté aux courses`, { action: () => remove(added[0]) })
 }
 
 // Coche tout de suite a l'ecran (dans le magasin, pas le temps d'attendre), annule si l'appel echoue
@@ -160,9 +166,7 @@ onMounted(load)
 
 <style scoped>
 .intro { color: #9fb0c0; }
-.add-row { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0 18px; }
-.add-row .name { flex: 2; min-width: 180px; }
-.add-row .qty { flex: 1; min-width: 120px; }
+.picker-toggle { display: block; width: 100%; min-height: 52px; margin: 14px 0 16px; font-size: 16px; font-weight: 700; }
 .error { color: #ff6b6b; }
 .ok { color: #4ade80; }
 
@@ -179,6 +183,7 @@ onMounted(load)
 .article-qty { color: #4ade80; font-size: 14px; }
 .article-recipe { width: 100%; color: #9fb0c0; font-size: 12px; }
 .article.checked .article-name { text-decoration: line-through; color: #9fb0c0; }
+.article.checked .food-image { opacity: 0.5; }
 .remove { flex-shrink: 0; width: 44px; min-height: 44px; padding: 0; background: transparent; border-color: #37485a; color: #9fb0c0; }
 
 .bought { margin-top: 26px; }

@@ -1,8 +1,9 @@
-// Ingredients proposes dans le formulaire d'ajout, par categorie (cles de
-// CATEGORIES). Ce sont les ingredients du dictionnaire FR -> EN du backend
-// (IngredientTranslations.java) : ils sont donc tous reconnus par la recherche
-// de recettes. Un ingredient hors liste reste saisissable a la main.
-// "unit" : unite proposee par defaut, sinon celle de la categorie.
+// Unites et catalogue des aliments proposes a l'ajout (voir foodCatalog.js).
+// Seuls les plus courants sont traduits par le backend pour chercher des recettes
+// (IngredientTranslations.java) ; les autres restent ajoutables au frigo.
+
+import { FOOD_CATALOG } from './foodCatalog'
+import { categoryKeyOf } from './categories'
 
 export const UNITS = [
   { value: 'pièce', label: 'pièce(s)' },
@@ -28,67 +29,61 @@ const DEFAULT_UNIT_BY_CATEGORY = {
   laitiers: 'g',
   feculents: 'g',
   epicerie: 'g',
+  condiments: 'pièce',
   epices: 'g',
+  boissons: 'L',
+  surgeles: 'g',
   autres: 'pièce'
 }
 
-export const INGREDIENTS = {
-  legumes: [
-    'Ail', 'Aubergine', 'Avocat', 'Brocoli', 'Carottes', 'Céleri', 'Champignons',
-    'Chou', 'Chou-fleur', 'Citrouille', 'Concombre', 'Courgette',
-    { name: 'Épinards', unit: 'g' }, 'Gingembre', { name: 'Haricots verts', unit: 'g' },
-    'Maïs', 'Oignons', 'Patate douce', { name: 'Petits pois', unit: 'g' }, 'Piment',
-    'Poireau', 'Poivron', 'Poivron rouge', 'Pommes de terre', 'Salade', 'Tomates'
-  ],
-  fruits: [
-    'Ananas', 'Banane', 'Citron', 'Citron vert', { name: 'Fraises', unit: 'g' },
-    'Mangue', 'Noix de coco', 'Orange', 'Pomme', { name: 'Raisin', unit: 'g' }
-  ],
-  viandes: [
-    'Agneau', 'Bacon', 'Blanc de poulet', 'Bœuf', 'Bœuf haché', 'Canard', 'Chorizo',
-    'Cuisse de poulet', 'Dinde', { name: 'Jambon', unit: 'tranche' }, 'Lardons', 'Porc',
-    'Poulet', { name: 'Saucisse', unit: 'pièce' }, { name: 'Steak haché', unit: 'pièce' }
-  ],
-  poissons: ['Cabillaud', 'Crevettes', 'Moules', 'Saumon', { name: 'Thon', unit: 'boîte' }],
-  laitiers: [
-    'Beurre', { name: 'Crème', unit: 'cl' }, { name: 'Crème fraîche', unit: 'cl' }, 'Feta',
-    'Fromage', 'Fromage râpé', { name: 'Lait', unit: 'L' }, 'Mozzarella',
-    { name: 'Œufs', unit: 'pièce' }, 'Parmesan', { name: 'Yaourt', unit: 'pièce' }
-  ],
-  feculents: [
-    'Chapelure', 'Farine', { name: 'Haricots blancs', unit: 'boîte' }, { name: 'Haricots rouges', unit: 'boîte' },
-    'Lentilles', { name: 'Pain', unit: 'pièce' }, 'Pâtes', { name: 'Pois chiches', unit: 'boîte' }, 'Riz', 'Spaghetti'
-  ],
-  epicerie: [
-    'Amandes', { name: 'Bouillon', unit: 'pièce' }, 'Chocolat', 'Concentré de tomate',
-    { name: "Huile d'olive", unit: 'cl' }, { name: 'Huile', unit: 'cl' }, { name: 'Ketchup', unit: 'c. à soupe' },
-    { name: 'Lait de coco', unit: 'cl' }, 'Mayonnaise', 'Miel', 'Moutarde', 'Noix',
-    { name: 'Sauce soja', unit: 'c. à soupe' }, 'Sucre', { name: 'Levure', unit: 'sachet' },
-    { name: 'Vinaigre', unit: 'cl' }
-  ],
-  epices: [
-    { name: 'Basilic', unit: 'botte' }, 'Cannelle', { name: 'Coriandre', unit: 'botte' }, 'Cumin', 'Curry',
-    { name: 'Laurier', unit: 'pièce' }, 'Paprika', { name: 'Persil', unit: 'botte' }, 'Poivre',
-    'Romarin', 'Sel', 'Thym', { name: 'Vanille', unit: 'pièce' }
-  ],
-  autres: []
+function withDefaultUnit(entry) {
+  return { ...entry, unit: entry.unit ?? DEFAULT_UNIT_BY_CATEGORY[entry.categoryKey] ?? 'pièce' }
 }
 
-// Ingredients d'une categorie, tries, avec leur unite par defaut
+// Tout le catalogue, trie par nom : [{ name, categoryKey, emoji, img, unit, aliases }]
+export const ALL_FOODS = Object.values(FOOD_CATALOG)
+  .flat()
+  .map(withDefaultUnit)
+  .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+
+// Aliments d'une categorie, tries, avec leur unite par defaut
 export function ingredientsOf(categoryKey) {
-  return (INGREDIENTS[categoryKey] ?? [])
-    .map(entry => (typeof entry === 'string' ? { name: entry } : entry))
-    .map(entry => ({ name: entry.name, unit: entry.unit ?? DEFAULT_UNIT_BY_CATEGORY[categoryKey] }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+  return ALL_FOODS.filter(food => food.categoryKey === categoryKey)
 }
 
 // Entree du catalogue pour un nom saisi ("tomates" -> Tomates, legumes, piece), null si hors catalogue
 export function catalogEntry(name) {
-  for (const categoryKey of Object.keys(INGREDIENTS)) {
-    const entry = ingredientsOf(categoryKey).find(i => sameIngredient(i.name, name))
-    if (entry) return { ...entry, categoryKey }
+  return ALL_FOODS.find(food => sameIngredient(food.name, name)) ?? null
+}
+
+// Aliment a afficher pour un ingredient du frigo ou de la liste de courses : celui du
+// catalogue (avec son icone), sinon un aliment sans emoji (icone de sa categorie)
+export function foodOf(name, category = null) {
+  return catalogEntry(name) ?? { name, categoryKey: categoryKeyOf(category), emoji: null }
+}
+
+// Texte de recherche de chaque aliment : nom, synonymes et nom anglais de la photo
+const SEARCH_TEXT = new Map(
+  ALL_FOODS.map(food => [food, normalizeName([food.name, ...food.aliases, food.img ?? ''].join(' '))])
+)
+
+// Recherche en temps reel ("tom" -> Tomates, Tomates cerises..., puis Tomme ; "patate" -> Pommes de terre).
+// Tous les mots tapes doivent apparaitre ; les noms qui commencent par la saisie passent devant.
+export function searchFoods(query, categoryKey = null) {
+  const words = normalizeName(query).split(/\s+/).filter(Boolean)
+  const pool = categoryKey ? ingredientsOf(categoryKey) : ALL_FOODS
+  if (!words.length) return pool
+  const rank = food => {
+    const name = normalizeName(food.name)
+    if (name.startsWith(words[0])) return 0
+    if (name.split(/[\s'-]+/).some(word => word.startsWith(words[0]))) return 1
+    return 2
   }
-  return null
+  return pool
+    .filter(food => words.every(word => SEARCH_TEXT.get(food).includes(word)))
+    .map(food => ({ food, rank: rank(food) }))
+    .sort((a, b) => a.rank - b.rank || a.food.name.length - b.food.name.length || a.food.name.localeCompare(b.food.name, 'fr'))
+    .map(entry => entry.food)
 }
 
 export function defaultUnitOf(categoryKey) {

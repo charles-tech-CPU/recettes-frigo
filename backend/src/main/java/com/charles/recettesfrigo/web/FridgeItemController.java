@@ -1,5 +1,6 @@
 package com.charles.recettesfrigo.web;
 
+import com.charles.recettesfrigo.dto.FridgeConsumeResultDto;
 import com.charles.recettesfrigo.dto.FridgeItemCreateDto;
 import com.charles.recettesfrigo.dto.FridgeItemDto;
 import com.charles.recettesfrigo.service.FridgeItemService;
@@ -35,5 +36,11 @@ public class FridgeItemController {
     @DeleteMapping("/{id}")
     public void delete(@PathVariable Long id) {
         fridgeItemService.delete(id);
+    }
+
+    /** Ingredient fini : retire du frigo et ajoute a la liste de courses. */
+    @PostMapping("/{id}/consume")
+    public FridgeConsumeResultDto consume(@PathVariable Long id) {
+        return fridgeItemService.consume(id);
     }
 }

@@ -71,6 +71,32 @@
       <rect x="24" y="23" width="3" height="9" rx="1.5" fill="#ffffff" opacity="0.6" />
     </g>
 
+    <!-- Condiments : bouteille de sauce -->
+    <g v-else-if="name === 'condiments'">
+      <rect x="27" y="5" width="10" height="7" rx="2" fill="#dc2626" />
+      <path d="M26 12 H38 L42 22 V54 A4 4 0 0 1 38 58 H26 A4 4 0 0 1 22 54 V22 Z" fill="#facc15" />
+      <rect x="22" y="30" width="20" height="14" fill="#fef9c3" />
+      <path d="M27 37 H37" stroke="#ca8a04" stroke-width="2.4" stroke-linecap="round" />
+      <rect x="25" y="18" width="3" height="9" rx="1.5" fill="#ffffff" opacity="0.5" />
+    </g>
+
+    <!-- Boissons : verre avec paille -->
+    <g v-else-if="name === 'boissons'">
+      <path d="M38 6 L33 26" stroke="#f472b6" stroke-width="3" stroke-linecap="round" />
+      <path d="M16 18 H48 L44 56 A3 3 0 0 1 41 59 H23 A3 3 0 0 1 20 56 Z" fill="#ccfbf1" />
+      <path d="M18 30 H46 L44 56 A3 3 0 0 1 41 59 H23 A3 3 0 0 1 20 56 Z" fill="#2dd4bf" />
+      <rect x="25" y="35" width="7" height="7" rx="1.5" fill="#ffffff" opacity="0.7" />
+      <rect x="34" y="42" width="6" height="6" rx="1.5" fill="#ffffff" opacity="0.6" />
+    </g>
+
+    <!-- Surgeles : flocon -->
+    <g v-else-if="name === 'surgeles'" stroke="#a5f3fc" stroke-width="4" stroke-linecap="round" fill="none">
+      <path d="M32 6 V58 M9.5 19 L54.5 45 M9.5 45 L54.5 19" />
+      <path d="M25 10 L32 16 L39 10 M25 54 L32 48 L39 54" />
+      <path d="M8 27 L17 24 L14 15 M50 49 L47 40 L56 37" />
+      <path d="M8 37 L17 40 L14 49 M50 15 L47 24 L56 27" />
+    </g>
+
     <!-- Autres : bol fumant -->
     <g v-else>
       <path d="M24 21 C20 17 28 13 24 8 M34 21 C30 17 38 13 34 8" fill="none" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" />
@@ -82,7 +108,8 @@
 
 <script setup>
 defineProps({
-  // legumes, fruits, viandes, poissons, laitiers, feculents, epicerie, epices, autres
+  // legumes, fruits, viandes, poissons, laitiers, feculents, epicerie, condiments,
+  // epices, boissons, surgeles, autres
   name: { type: String, required: true }
 })
 </script>

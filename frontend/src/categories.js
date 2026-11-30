@@ -10,20 +10,27 @@ export const CATEGORIES = [
   { key: 'laitiers', label: 'Produits laitiers', color: '#93c5fd' },
   { key: 'feculents', label: 'Féculents', color: '#f5c451' },
   { key: 'epicerie', label: 'Épicerie', color: '#fb923c' },
+  { key: 'condiments', label: 'Condiments', color: '#facc15' },
   { key: 'epices', label: 'Épices', color: '#c084fc' },
+  { key: 'boissons', label: 'Boissons', color: '#2dd4bf' },
+  { key: 'surgeles', label: 'Surgelés', color: '#a5f3fc' },
   { key: 'autres', label: 'Autres', color: '#94a3b8' }
 ]
 
-// Ordre de recherche (different de l'ordre d'affichage) : "fruits de mer" doit
-// tomber dans Poissons avant d'etre pris pour un fruit, et "epicerie" contient "epice".
+// Ordre de recherche (different de l'ordre d'affichage) : "Légumes surgelés" va dans
+// Surgelés, "jus de fruit" dans Boissons, "fruits de mer" dans Poissons avant d'etre
+// pris pour un fruit, et "epicerie" contient "epice".
 const KEYWORDS = [
+  ['surgeles', ['surgele', 'congele', 'congelateur']],
+  ['boissons', ['boisson', 'jus', 'alcool', 'soda', 'cave a vin']],
   ['poissons', ['poisson', 'fruit de mer', 'crustace', 'coquillage']],
   ['legumes', ['legume', 'crudite', 'salade']],
   ['fruits', ['fruit']],
   ['viandes', ['viande', 'volaille', 'charcuterie', 'boucherie']],
   ['laitiers', ['laitier', 'laitage', 'cremerie', 'fromage', 'oeuf', 'lait']],
   ['feculents', ['feculent', 'cereale', 'pate', 'riz', 'pain', 'boulangerie', 'legumineuse']],
-  ['epicerie', ['epicerie', 'conserve', 'placard', 'condiment', 'sauce']],
+  ['condiments', ['condiment', 'sauce', 'huile', 'vinaigre']],
+  ['epicerie', ['epicerie', 'conserve', 'placard']],
   ['epices', ['epice', 'herbe', 'aromate', 'assaisonnement']]
 ]
 
@@ -38,6 +45,11 @@ function normalize(text) {
     .filter(Boolean)
     .map(word => (word.length > 3 ? word.replace(/[sx]$/, '') : word))
     .join(' ')
+}
+
+// Categorie enregistree pour un aliment du catalogue : le libelle, rien pour "Autres"
+export function categoryLabelOf(categoryKey) {
+  return categoryKey === 'autres' ? null : CATEGORIES.find(c => c.key === categoryKey)?.label ?? null
 }
 
 export function categoryKeyOf(category) {

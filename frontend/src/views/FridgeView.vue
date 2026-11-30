@@ -34,8 +34,8 @@
     <div class="hero-text">
       <h2>Mon frigo</h2>
       <p>
-        Ce que tu as dans le frigo et le placard. La liste reste d'une fois sur
-        l'autre : ajoute au fil des courses, retire quand c'est fini.
+        Ce que tu as dans le frigo et le placard. Touche un aliment pour l'ajouter ;
+        quand il est fini, touche-le dans le frigo : il part dans la liste de courses.
       </p>
       <div v-if="items.length" class="hero-stats">
         <span>{{ items.length }} ingrédient{{ items.length > 1 ? 's' : '' }}</span>
@@ -44,39 +44,69 @@
     </div>
   </section>
 
-  <section v-if="expiringSoon.length" class="expiring">
-    <div class="expiring-head">
-      <h3>⏳ À consommer vite</h3>
-      <router-link to="/?filtre=peremption" class="expiring-link">Voir les recettes qui les utilisent →</router-link>
+  <div class="mode-switch" role="tablist" aria-label="Affichage">
+    <button type="button" role="tab" :aria-selected="mode === 'frigo'" :class="{ active: mode === 'frigo' }" @click="mode = 'frigo'">
+      🧊 Dans le frigo<span v-if="items.length" class="mode-count">{{ items.length }}</span>
+    </button>
+    <button type="button" role="tab" :aria-selected="mode === 'ajouter'" :class="{ active: mode === 'ajouter' }" @click="mode = 'ajouter'">
+      ➕ Ajouter
+    </button>
+  </div>
+
+  <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+  <FoodPicker
+    v-if="mode === 'ajouter'"
+    title="Touche un aliment pour l'ajouter au frigo"
+    owned-label="déjà dans le frigo"
+    :existing-items="items"
+    :action="addToFridge"
+  />
+
+  <template v-else>
+    <section v-if="expiringSoon.length" class="expiring">
+      <div class="expiring-head">
+        <h3>⏳ À consommer vite</h3>
+        <router-link to="/?filtre=peremption" class="expiring-link">Voir les recettes qui les utilisent →</router-link>
+      </div>
+      <div class="expiring-list">
+        <span v-for="item in expiringSoon" :key="item.id" class="expiring-chip" :class="expiryLevel(item.expiresOn)">
+          <strong>{{ item.name }}</strong> · {{ expiryLabel(item.expiresOn) }}
+        </span>
+      </div>
+    </section>
+
+    <div v-if="loaded && !items.length && !error" class="empty-hint">
+      <p>Ton frigo est vide pour l'instant.</p>
+      <button type="button" @click="mode = 'ajouter'">➕ Ajouter des aliments</button>
     </div>
-    <div class="expiring-list">
-      <span v-for="item in expiringSoon" :key="item.id" class="expiring-chip" :class="expiryLevel(item.expiresOn)">
-        <strong>{{ item.name }}</strong> · {{ expiryLabel(item.expiresOn) }}
-      </span>
-    </div>
-  </section>
+    <p v-else-if="items.length" class="tap-hint">Touche un aliment quand il est fini : il part dans la liste de courses.</p>
 
-  <AddIngredientForm :existing-items="items" @added="load" />
+    <section
+      v-for="section in sections"
+      :key="section.key"
+      class="category-section"
+      :style="{ '--cat-color': section.color }"
+    >
+      <header class="category-header">
+        <span class="category-badge"><CategoryIcon :name="section.key" /></span>
+        <h3>{{ section.label }}</h3>
+        <span class="category-count">{{ section.items.length }}</span>
+      </header>
 
-  <p v-if="error" class="error">{{ error }}</p>
-  <p v-else-if="loaded && !items.length" class="empty-hint">Ton frigo est vide pour l'instant.</p>
-
-  <section
-    v-for="section in sections"
-    :key="section.key"
-    class="category-section"
-    :style="{ '--cat-color': section.color }"
-  >
-    <header class="category-header">
-      <span class="category-badge"><CategoryIcon :name="section.key" /></span>
-      <h3>{{ section.label }}</h3>
-      <span class="category-count">{{ section.items.length }}</span>
-    </header>
-
-    <div class="item-grid">
-      <div v-for="item in section.items" :key="item.id" class="item-card">
-        <div class="item-text">
-          <div class="item-name">{{ item.name }}</div>
+      <div class="item-grid">
+        <div v-for="item in section.items" :key="item.id" class="item-tile" :class="{ busy: busyIds.has(item.id) }">
+          <button
+            type="button"
+            class="tile-main"
+            :disabled="busyIds.has(item.id)"
+            :aria-label="`${item.name} est fini : retirer du frigo et ajouter aux courses`"
+            @click="consume(item)"
+          >
+            <FoodImage :food="foodOf(item.name, item.category)" :size="60" />
+            <span class="item-name">{{ item.name }}</span>
+            <small v-if="section.key === 'autres' && item.category" class="item-category">{{ item.category }}</small>
+          </button>
           <div class="item-meta">
             <span v-if="parseQuantity(item.quantity)" class="item-stepper">
               <button type="button" :aria-label="`Retirer un peu de ${item.name}`" :disabled="busyIds.has(item.id)" @click="changeQuantity(item, -1)">−</button>
@@ -84,7 +114,6 @@
               <button type="button" :aria-label="`Ajouter un peu de ${item.name}`" :disabled="busyIds.has(item.id)" @click="changeQuantity(item, 1)">+</button>
             </span>
             <span v-else-if="item.quantity" class="item-quantity">{{ item.quantity }}</span>
-            <span v-if="section.key === 'autres' && item.category">{{ item.category }}</span>
             <span v-if="editingExpiryId === item.id" class="expiry-edit">
               <input
                 type="date"
@@ -106,20 +135,21 @@
             </button>
           </div>
         </div>
-        <button type="button" class="remove-btn" :aria-label="`Retirer ${item.name}`" @click="remove(item)">✕</button>
       </div>
-    </div>
-  </section>
+    </section>
+  </template>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import api from '../services/api'
-import AddIngredientForm from '../components/AddIngredientForm.vue'
+import FoodPicker from '../components/FoodPicker.vue'
 import CategoryIcon from '../components/CategoryIcon.vue'
-import { groupByCategory } from '../categories'
-import { parseQuantity, stepQuantity } from '../ingredients'
+import FoodImage from '../components/FoodImage.vue'
+import { categoryLabelOf, groupByCategory } from '../categories'
+import { foodOf, parseQuantity, stepQuantity } from '../ingredients'
 import { daysUntil, expiryLabel, expiryLevel, isExpiringSoon } from '../expiry'
+import { showToast } from '../toast'
 
 const items = ref([])
 const loaded = ref(false)
@@ -129,6 +159,9 @@ const busyIds = reactive(new Set())
 
 // Ingredient dont la date de peremption est en cours de modification
 const editingExpiryId = ref(null)
+
+// "frigo" : ce qu'il y a dedans ; "ajouter" : la grille du catalogue (d'office si le frigo est vide)
+const mode = ref('frigo')
 
 const sections = computed(() => groupByCategory(items.value))
 // Perimes ou perimant bientot, le plus urgent d'abord
@@ -140,6 +173,7 @@ async function load() {
   try {
     items.value = await api.getFridgeItems()
     error.value = ''
+    if (!items.value.length) mode.value = 'ajouter'
   } catch {
     error.value = 'Impossible de charger le frigo pour le moment.'
   } finally {
@@ -147,14 +181,62 @@ async function load() {
   }
 }
 
-async function remove(item) {
+async function addToFridge(food) {
+  const item = await api.createFridgeItem({
+    name: food.name,
+    quantity: null,
+    category: categoryLabelOf(food.categoryKey),
+    expiresOn: null
+  })
+  items.value.push(item)
+  showToast(`${item.name} ajouté au frigo`, { action: () => undoAdd(item) })
+}
+
+async function undoAdd(item) {
   try {
     await api.deleteFridgeItem(item.id)
+    items.value = items.value.filter(i => i.id !== item.id)
   } catch {
     error.value = `Impossible de retirer « ${item.name} ».`
-    return
   }
-  await load()
+}
+
+// Ingredient fini : il disparait tout de suite (reseau lent), part dans la liste de courses,
+// et revient si le serveur refuse
+async function consume(item) {
+  if (busyIds.has(item.id)) return
+  error.value = ''
+  busyIds.add(item.id)
+  items.value = items.value.filter(i => i.id !== item.id)
+  try {
+    const { shoppingItem } = await api.consumeFridgeItem(item.id)
+    showToast(
+      shoppingItem ? `${item.name} fini · ajouté aux courses` : `${item.name} fini · déjà sur la liste de courses`,
+      { action: () => undoConsume(item, shoppingItem) }
+    )
+  } catch {
+    items.value.push(item)
+    error.value = `Impossible de retirer « ${item.name} » pour le moment.`
+  } finally {
+    busyIds.delete(item.id)
+  }
+}
+
+// Annuler : l'ingredient revient tel quel, et sort de la liste de courses s'il y avait ete ajoute
+async function undoConsume(item, shoppingItem) {
+  try {
+    const restored = await api.createFridgeItem({
+      name: item.name,
+      quantity: item.quantity,
+      category: item.category,
+      expiresOn: item.expiresOn
+    })
+    items.value.push(restored)
+    if (shoppingItem) await api.deleteShoppingItem(shoppingItem.id)
+  } catch {
+    error.value = `Impossible d'annuler pour « ${item.name} ».`
+    await load()
+  }
 }
 
 // Enregistre l'ingredient avec les champs modifies (le PUT remplace tout : on renvoie le reste tel quel)
@@ -176,11 +258,11 @@ async function save(item, changes, errorMessage) {
   }
 }
 
-// -/+ sur la quantite : arrive a zero, l'ingredient est retire du frigo
+// -/+ sur la quantite : arrive a zero, l'ingredient est fini (frigo -> courses)
 async function changeQuantity(item, direction) {
   const quantity = stepQuantity(item.quantity, direction)
   if (quantity === null) {
-    await remove(item)
+    await consume(item)
     return
   }
   await save(item, { quantity }, `Impossible de modifier la quantité de « ${item.name} ».`)
@@ -236,27 +318,58 @@ onMounted(load)
   background: color-mix(in srgb, var(--cat-color) 18%, #1a2330); color: var(--cat-color);
 }
 
+/* Bascule frigo / ajout */
+.mode-switch {
+  display: flex; gap: 6px; padding: 5px; margin-bottom: 16px; border-radius: 14px;
+  background: #1a2330; border: 1px solid #2a3644;
+}
+.mode-switch button {
+  flex: 1; min-height: 48px; font-size: 16px; font-weight: 600;
+  background: transparent; border-color: transparent; color: #9fb0c0;
+}
+.mode-switch button.active { background: #22303f; border-color: #37485a; color: #e6ecf1; }
+.mode-count {
+  margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 13px;
+  background: #4ade80; color: #12181f;
+}
+.tap-hint { margin: 0 0 14px; font-size: 14px; color: #9fb0c0; text-align: center; }
+.empty-hint { text-align: center; }
+
+/* Vignettes du frigo : le tap sur l'image = fini */
 .item-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 10px;
 }
-.item-card {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 10px 10px 10px 16px; border-radius: 12px;
+.item-tile {
+  display: flex; flex-direction: column; border-radius: 14px; overflow: hidden;
   background: #1a2330; border: 1px solid #2a3644;
-  border-left: 4px solid var(--cat-color);
+  border-top: 3px solid var(--cat-color);
+  transition: opacity 0.15s ease;
 }
-.item-text { min-width: 0; }
-.item-name { font-weight: 600; font-size: 16px; overflow-wrap: anywhere; }
-.item-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; font-size: 12px; color: #9fb0c0; }
+.item-tile.busy { opacity: 0.5; }
+.tile-main {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  min-height: 112px; padding: 10px 6px 6px; border: none; border-radius: 0;
+  background: transparent; color: #e6ecf1;
+}
+.tile-main:hover:not(:disabled) { background: color-mix(in srgb, var(--cat-color) 10%, #1a2330); }
+.tile-main :deep(.food-image) {
+  border-radius: 12px; background: color-mix(in srgb, var(--cat-color) 14%, #1a2330);
+}
+.item-name { font-weight: 600; font-size: 14px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+.item-category { font-size: 11px; color: #9fb0c0; }
+.item-meta {
+  display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap;
+  padding: 0 6px 8px; font-size: 12px; color: #9fb0c0;
+}
 .item-quantity {
   padding: 1px 8px; border-radius: 999px; font-weight: 600;
   background: color-mix(in srgb, var(--cat-color) 16%, #1a2330); color: var(--cat-color);
 }
-.item-stepper { display: inline-flex; align-items: center; gap: 6px; }
+.item-stepper { display: inline-flex; align-items: center; gap: 4px; }
 .item-stepper button {
-  min-height: 34px; width: 34px; padding: 0; font-size: 18px; line-height: 1;
+  min-height: 32px; width: 32px; padding: 0; font-size: 18px; line-height: 1;
   background: #22303f; border-color: #37485a; color: #e6ecf1;
 }
 .item-stepper button:disabled { opacity: 0.5; }
@@ -286,15 +399,10 @@ onMounted(load)
 .expiry-edit { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .expiry-edit input { min-height: 34px; padding: 4px 8px; font-size: 14px; width: auto; }
 .expiry-clear { min-height: 34px; padding: 4px 10px; font-size: 13px; background: #22303f; border-color: #37485a; }
-.remove-btn {
-  flex-shrink: 0; width: 48px; padding: 0;
-  background: #22303f; border-color: #37485a; color: #9fb0c0;
-}
-.remove-btn:hover { background: #7a2b2b; border-color: #7a2b2b; color: #fff; }
-
 @media (max-width: 560px) {
   .hero { flex-direction: column; text-align: center; padding: 18px 16px; }
   .hero-art { width: 120px; }
   .hero-stats { justify-content: center; }
+  .item-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
 }
 </style>

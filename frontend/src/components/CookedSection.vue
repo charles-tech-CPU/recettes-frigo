@@ -13,7 +13,7 @@
         </span>
         <select v-model="row.action" :aria-label="`Que faire de ${row.item.name}`">
           <option v-if="row.next" value="step">Retirer un peu → {{ row.next }}</option>
-          <option value="all">Tout utilisé (retirer du frigo)</option>
+          <option value="all">Tout utilisé (frigo → courses)</option>
           <option value="keep">Pas touché</option>
         </select>
       </div>
@@ -84,7 +84,8 @@ async function apply() {
         await api.updateFridgeItem(item.id, { ...item, quantity: next })
         updated++
       } else if (action === 'all') {
-        await api.deleteFridgeItem(item.id)
+        // Fini : sort du frigo et part dans la liste de courses
+        await api.consumeFridgeItem(item.id)
         removed++
       }
     }
@@ -93,7 +94,7 @@ async function apply() {
     message.value = updated || removed
       ? `Frigo mis à jour : ${[
         updated ? `${updated} quantité${updated > 1 ? 's' : ''} baissée${updated > 1 ? 's' : ''}` : null,
-        removed ? `${removed} ingrédient${removed > 1 ? 's' : ''} retiré${removed > 1 ? 's' : ''}` : null
+        removed ? `${removed} ingrédient${removed > 1 ? 's' : ''} fini${removed > 1 ? 's' : ''}, ajouté${removed > 1 ? 's' : ''} aux courses` : null
       ].filter(Boolean).join(', ')}.`
       : 'Rien à changer dans le frigo.'
   } catch {

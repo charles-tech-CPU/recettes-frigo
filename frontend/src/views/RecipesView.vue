@@ -38,7 +38,7 @@
       @click="openDetail(r)"
     >
       <FavoriteButton on-card :recipe="{ key: `${r.source}:${r.id}`, title: r.title, imageUrl: r.thumbnailUrl }" />
-      <img v-if="r.thumbnailUrl" :src="r.thumbnailUrl" :alt="r.title" />
+      <img v-if="r.thumbnailUrl" :src="thumbnail(r.thumbnailUrl)" :alt="r.title" loading="lazy" decoding="async" />
       <div v-else class="no-image"><CategoryIcon name="autres" /></div>
       <div class="content">
         <div class="badges">
@@ -79,6 +79,11 @@ const FILTERS = [
   { key: 'thermomix', label: 'Thermomix', test: r => r.thermomix },
   { key: 'peremption', label: '⏳ Écoule ce qui périme', test: r => expiringNames(r).length > 0 }
 ]
+
+// Vignette TheMealDB en version reduite (~20 Ko au lieu de ~60 Ko) ; les autres images telles quelles
+function thumbnail(url) {
+  return /^https:\/\/www\.themealdb\.com\/images\/media\/meals\/[^/]+\.(jpe?g|png)$/i.test(url) ? `${url}/medium` : url
+}
 
 const { isFavorite } = useFavorites()
 const route = useRoute()

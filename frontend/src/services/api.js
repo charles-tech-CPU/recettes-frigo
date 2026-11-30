@@ -25,6 +25,10 @@ export default {
   deleteFridgeItem(id) {
     return client.delete(`/fridge-items/${id}`)
   },
+  // Ingredient fini : retire du frigo et ajoute aux courses -> { shoppingItem } (null s'il y etait deja)
+  consumeFridgeItem(id) {
+    return client.post(`/fridge-items/${id}/consume`).then(r => r.data)
+  },
   getSuggestions(limit = 12) {
     return client.get('/recipes/suggestions', { params: { limit } }).then(r => r.data)
   },

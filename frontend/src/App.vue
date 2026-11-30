@@ -12,8 +12,10 @@
   <main>
     <router-view />
   </main>
+  <AppToast />
 </template>
 
 <script setup>
+import AppToast from './components/AppToast.vue'
 import { PORTAL_URL } from './portal'
 </script>
