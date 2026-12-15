@@ -81,8 +81,12 @@ public class RecipeTranslationService {
         List<String> french;
         try {
             french = translator.translateToFrench(texts);
-        } catch (RestClientException | IllegalStateException ex) {
-            log.warn("Traduction des suggestions impossible : {}", ex.getMessage());
+        } catch (RestClientException | MyMemoryClient.TranslationUnavailableException ex) {
+            log.warn(
+                    "Traduction des suggestions impossible ({} recettes, ids {}) : {}",
+                    toTranslate.size(),
+                    toTranslate.keySet(),
+                    ex.toString());
             return result;
         }
 
@@ -134,8 +138,8 @@ public class RecipeTranslationService {
                     true);
             save(mealId, full, true);
             return full;
-        } catch (RestClientException | IllegalStateException ex) {
-            log.warn("Traduction de la recette {} impossible : {}", mealId, ex.getMessage());
+        } catch (RestClientException | MyMemoryClient.TranslationUnavailableException ex) {
+            log.warn("Traduction de la recette {} impossible : {}", mealId, ex.toString());
             // Titre et ingredients deja traduits pour la liste : mieux que tout en anglais
             return cached.map(this::fromCache)
                     .map(partial -> new TranslatedMeal(
@@ -164,6 +168,10 @@ public class RecipeTranslationService {
         try {
             ingredients = objectMapper.readValue(entity.getIngredientsJson(), INGREDIENTS);
         } catch (JsonProcessingException ex) {
+            log.warn(
+                    "Traduction en cache illisible pour la recette {} : ingredients ignores ({})",
+                    entity.getMealId(),
+                    ex.getOriginalMessage());
             ingredients = List.of();
         }
         return new TranslatedMeal(
@@ -180,7 +188,9 @@ public class RecipeTranslationService {
         try {
             entity.setIngredientsJson(objectMapper.writeValueAsString(french.ingredients()));
         } catch (JsonProcessingException ex) {
-            return; // pas de cache plutot qu'un cache incomplet
+            // pas de cache plutot qu'un cache incomplet : la recette sera retraduite
+            log.warn("Traduction de la recette {} non mise en cache : {}", mealId, ex.getOriginalMessage());
+            return;
         }
         entity.setFullTranslation(full);
         entity.setCreatedAt(OffsetDateTime.now());

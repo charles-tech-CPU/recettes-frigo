@@ -8,7 +8,14 @@
     Elles sont aussi proposées dans "Recettes" quand ton frigo s'y prête.
   </p>
 
-  <p v-if="error" style="color:#ff6b6b">{{ error }}</p>
+  <LoadError v-if="loadError" :message="loadError" :retrying="loading" @retry="load" />
+  <p v-if="error" class="error" role="alert">{{ error }}</p>
+  <LoadError
+    v-if="favorites.error"
+    :message="favorites.error"
+    :retrying="favorites.loading"
+    @retry="reloadFavorites"
+  />
 
   <section v-if="favorites.list.length" class="favorites">
     <h3>♥ Mes favoris</h3>
@@ -33,7 +40,8 @@
     </div>
     <h3 class="all-title">Toutes mes recettes</h3>
   </section>
-  <p v-if="loaded && !recipes.length" class="empty-hint">
+  <LoadingHint v-if="!loaded && !loadError">Chargement de tes recettes…</LoadingHint>
+  <p v-else-if="loaded && !recipes.length" class="empty-hint">
     Aucune recette perso pour l'instant — crée la première avec "+ Nouvelle recette".
   </p>
 
@@ -76,22 +84,31 @@ import FavoriteButton from '../components/FavoriteButton.vue'
 import RecipePanel from '../components/RecipePanel.vue'
 import { formatDuration, fromCustom, fromMealDb } from '../recipes'
 import { useFavorites } from '../favorites'
+import { errorMessage } from '../services/errors'
+import LoadError from '../components/LoadError.vue'
+import LoadingHint from '../components/LoadingHint.vue'
 
 const recipes = ref([])
 const detail = ref(null)
 const loaded = ref(false)
+const loading = ref(false)
+// Echec du chargement de la liste ; error = echec d'une action (ouverture, suppression)
+const loadError = ref('')
 const error = ref('')
-const { favorites } = useFavorites()
+const { favorites, reloadFavorites } = useFavorites()
 // Favori en cours d'ouverture (recipeKey) : une recette TheMealDB est rechargee et traduite
 const opening = ref(null)
 
 async function load() {
+  loading.value = true
   try {
     recipes.value = await api.getMyRecipes()
-  } catch {
-    error.value = 'Impossible de charger tes recettes.'
-  } finally {
+    loadError.value = ''
     loaded.value = true
+  } catch (e) {
+    loadError.value = errorMessage(e, 'Impossible de charger tes recettes.')
+  } finally {
+    loading.value = false
   }
 }
 
@@ -104,8 +121,8 @@ async function remove(recipe) {
   }
   try {
     await api.deleteMyRecipe(recipe.id)
-  } catch {
-    error.value = `Impossible de supprimer « ${recipe.title} ».`
+  } catch (e) {
+    error.value = errorMessage(e, `Impossible de supprimer « ${recipe.title} ».`)
     return
   } finally {
     detail.value = null
@@ -123,7 +140,7 @@ async function openFavorite(favorite) {
       ? fromCustom(await api.getMyRecipe(id))
       : fromMealDb(await api.getRecipeDetail(id))
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Impossible de récupérer cette recette.'
+    error.value = errorMessage(e, 'Impossible de récupérer cette recette.')
   } finally {
     opening.value = null
   }

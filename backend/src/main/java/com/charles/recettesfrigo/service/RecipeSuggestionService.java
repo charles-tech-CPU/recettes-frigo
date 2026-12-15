@@ -8,6 +8,8 @@ import com.charles.recettesfrigo.dto.RecipeSuggestionDto;
 import com.charles.recettesfrigo.repository.FridgeItemRepository;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
@@ -26,6 +28,8 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class RecipeSuggestionService {
+
+    private static final Logger log = LoggerFactory.getLogger(RecipeSuggestionService.class);
 
     private final FridgeItemRepository fridgeItemRepository;
     private final TheMealDbClient client;
@@ -51,11 +55,15 @@ public class RecipeSuggestionService {
         List<RecipeSuggestionDto> suggestions = new ArrayList<>(customSuggestions(fridgeItems));
         try {
             suggestions.addAll(mealDbSuggestions(fridgeItems, maxResults));
-        } catch (IllegalStateException ex) {
+        } catch (ServiceUnavailableException ex) {
             // TheMealDB injoignable : les recettes perso suffisent si on en a
             if (suggestions.isEmpty()) {
                 throw ex;
             }
+            log.warn(
+                    "Suggestions sans TheMealDB ({} recettes perso seulement) : {}",
+                    suggestions.size(),
+                    ex.getMessage());
         }
         // Tri stable : a score egal, les recettes perso (ajoutees en premier) passent devant
         suggestions.sort(Comparator.comparingInt(RecipeSuggestionDto::matchedIngredientCount)
@@ -106,10 +114,15 @@ public class RecipeSuggestionService {
                 }
             } catch (TheMealDbClient.TheMealDbUnavailableException ex) {
                 failures++;
+                log.warn(
+                        "TheMealDB : recherche par ingredient '{}' (frigo : '{}') en echec : {}",
+                        englishTerm,
+                        item.getName(),
+                        causeOf(ex));
             }
         }
         if (failures > 0 && failures == fridgeItems.size()) {
-            throw new IllegalStateException("TheMealDB est injoignable pour le moment - reessaie plus tard.");
+            throw new ServiceUnavailableException("TheMealDB est injoignable pour le moment - réessaie plus tard.");
         }
 
         List<Map.Entry<String, Integer>> ranked = matchCountByMealId.entrySet().stream()
@@ -127,6 +140,10 @@ public class RecipeSuggestionService {
                 }
             } catch (TheMealDbClient.TheMealDbUnavailableException ex) {
                 // on saute cette recette plutot que de faire echouer toute la liste
+                log.warn(
+                        "TheMealDB : detail de la recette {} en echec, recette ignoree : {}",
+                        entry.getKey(),
+                        causeOf(ex));
             }
         }
         // Titres et noms d'ingredients traduits en une fois pour toute la liste
@@ -273,5 +290,9 @@ public class RecipeSuggestionService {
 
     private String str(Object o) {
         return o == null ? null : String.valueOf(o);
+    }
+
+    private static String causeOf(Exception ex) {
+        return ex.getCause() != null ? ex.getCause().toString() : ex.toString();
     }
 }

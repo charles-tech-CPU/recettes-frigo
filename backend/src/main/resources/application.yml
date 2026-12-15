@@ -19,6 +19,7 @@ app:
     # (aucune inscription) fait passer le quota de 5 000 a 50 000 caracteres par jour.
     email: ${MYMEMORY_EMAIL:}
   cors:
-    # Liste de motifs separes par des virgules (ex: http://*:8180,https://*:8280).
-    # Absente ou vide : Vite en LAN et acces HTTPS via Tailscale (WebConfig.DEFAULT_ALLOWED_ORIGINS).
+    # Liste EXACTE des origines, separees par des virgules, sans wildcard
+    # (ex: http://localhost:5178,https://serveur-foyer.tail0af124.ts.net:8287) ; une entree avec "*" est ignoree.
+    # Absente ou vide : Vite en local et acces HTTPS via Tailscale (WebConfig.DEFAULT_ALLOWED_ORIGINS).
     allowed-origins: ${CORS_ALLOWED_ORIGINS:}

@@ -144,12 +144,19 @@ public class MyMemoryClient {
                 || translated == null
                 || translated.toUpperCase(Locale.ROOT).startsWith("MYMEMORY WARNING")
                 || translated.toUpperCase(Locale.ROOT).contains("QUERY LENGTH LIMIT")) {
-            throw new IllegalStateException("Traduction MyMemory indisponible : " + translated);
+            throw new TranslationUnavailableException("Traduction MyMemory indisponible : " + translated);
         }
         return Parser.unescapeEntities(translated, false);
     }
 
     private static int bytes(String text) {
         return text.getBytes(StandardCharsets.UTF_8).length;
+    }
+
+    /** Quota du jour epuise ou reponse inattendue de MyMemory : la recette reste en anglais. */
+    public static class TranslationUnavailableException extends RuntimeException {
+        public TranslationUnavailableException(String message) {
+            super(message);
+        }
     }
 }

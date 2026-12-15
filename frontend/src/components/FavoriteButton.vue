@@ -16,6 +16,8 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useFavorites } from '../favorites'
+import { errorMessage } from '../services/errors'
+import { showToast } from '../toast'
 
 const props = defineProps({
   // { key: "mealdb:<id>" | "perso:<id>", title, imageUrl }
@@ -32,8 +34,11 @@ async function onClick() {
   saving.value = true
   try {
     await toggle(props.recipe)
-  } catch {
-    // le coeur garde simplement son etat precedent
+  } catch (e) {
+    // le coeur garde son etat precedent, et on dit pourquoi
+    showToast(errorMessage(e, favorite.value
+      ? `Impossible de retirer « ${props.recipe.title} » des favoris.`
+      : `Impossible d'ajouter « ${props.recipe.title} » aux favoris.`))
   } finally {
     saving.value = false
   }

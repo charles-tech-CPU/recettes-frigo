@@ -91,6 +91,7 @@ import CategoryIcon from './CategoryIcon.vue'
 import FoodImage from './FoodImage.vue'
 import { CATEGORIES } from '../categories'
 import { ALL_FOODS, catalogEntry, normalizeName, sameIngredient, searchFoods } from '../ingredients'
+import { errorMessage } from '../services/errors'
 
 // Grille d'aliments a toucher pour ajouter, sans clavier : au frigo ("Mon frigo") ou a la
 // liste de courses ("Courses"). Le parent fait l'ajout : action(food) -> Promise.
@@ -179,7 +180,7 @@ async function add(food) {
       limit.value = PAGE
     }
   } catch (e) {
-    error.value = e.response?.data?.error ?? `Impossible d'ajouter « ${food.name} » pour le moment.`
+    error.value = errorMessage(e, `Impossible d'ajouter « ${food.name} » pour le moment.`)
   } finally {
     pending.delete(food.name)
   }

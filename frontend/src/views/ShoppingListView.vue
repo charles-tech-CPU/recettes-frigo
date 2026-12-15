@@ -16,9 +16,11 @@
     :action="addFromGrid"
   />
 
-  <p v-if="error" class="error">{{ error }}</p>
+  <LoadError v-if="loadError" :message="loadError" :retrying="loading" @retry="load" />
+  <p v-if="error" class="error" role="alert">{{ error }}</p>
   <p v-if="message" class="ok">{{ message }}</p>
-  <p v-if="loaded && !items.length && !error" class="empty-hint">
+  <LoadingHint v-if="!loaded && !loadError">Chargement de la liste de courses…</LoadingHint>
+  <p v-else-if="loaded && !items.length" class="empty-hint">
     Liste vide. Touche « Ajouter des articles », ou ajoute les ingrédients manquants depuis une recette.
   </p>
 
@@ -71,9 +73,15 @@ import FoodPicker from '../components/FoodPicker.vue'
 import { foodOf } from '../ingredients'
 import { storeInFridge } from '../shopping'
 import { showToast } from '../toast'
+import { errorMessage } from '../services/errors'
+import LoadError from '../components/LoadError.vue'
+import LoadingHint from '../components/LoadingHint.vue'
 
 const items = ref([])
 const loaded = ref(false)
+const loading = ref(false)
+// Echec du chargement de la liste ; error = echec d'une action ponctuelle
+const loadError = ref('')
 const error = ref('')
 const message = ref('')
 // Grille d'ajout ouverte d'office quand la liste est vide (voir load)
@@ -84,14 +92,16 @@ const toBuy = computed(() => items.value.filter(i => !i.checked))
 const bought = computed(() => items.value.filter(i => i.checked))
 
 async function load() {
+  loading.value = true
   try {
     items.value = await api.getShoppingItems()
     if (!loaded.value && !items.value.length) pickerOpen.value = true
-    error.value = ''
-  } catch {
-    error.value = 'Impossible de charger la liste de courses.'
-  } finally {
+    loadError.value = ''
     loaded.value = true
+  } catch (e) {
+    loadError.value = errorMessage(e, 'Impossible de charger la liste de courses.')
+  } finally {
+    loading.value = false
   }
 }
 
@@ -113,9 +123,9 @@ async function toggle(item) {
   message.value = ''
   try {
     await api.checkShoppingItem(item.id, item.checked)
-  } catch {
+  } catch (e) {
     item.checked = !item.checked
-    error.value = `Impossible de cocher « ${item.name} ».`
+    error.value = errorMessage(e, `Impossible de cocher « ${item.name} ».`)
   }
 }
 
@@ -123,8 +133,8 @@ async function remove(item) {
   try {
     await api.deleteShoppingItem(item.id)
     items.value = items.value.filter(i => i.id !== item.id)
-  } catch {
-    error.value = `Impossible de retirer « ${item.name} ».`
+  } catch (e) {
+    error.value = errorMessage(e, `Impossible de retirer « ${item.name} ».`)
   }
 }
 
@@ -142,10 +152,10 @@ async function storeBought() {
       stored++
     }
     message.value = `${stored} article${stored > 1 ? 's' : ''} rangé${stored > 1 ? 's' : ''} dans le frigo.`
-  } catch {
+  } catch (e) {
     error.value = stored
-      ? `${stored} article(s) rangé(s), puis une erreur : réessaie pour les autres.`
-      : 'Impossible de ranger les achats dans le frigo pour le moment.'
+      ? errorMessage(e, `${stored} article(s) rangé(s), puis une erreur : réessaie pour les autres.`)
+      : errorMessage(e, 'Impossible de ranger les achats dans le frigo pour le moment.')
   } finally {
     storing.value = false
     await load()
@@ -156,8 +166,8 @@ async function clearBought() {
   try {
     await api.deleteCheckedShoppingItems()
     await load()
-  } catch {
-    error.value = 'Impossible de retirer les articles cochés.'
+  } catch (e) {
+    error.value = errorMessage(e, 'Impossible de retirer les articles cochés.')
   }
 }
 

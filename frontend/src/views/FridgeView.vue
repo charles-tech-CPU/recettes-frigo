@@ -53,6 +53,7 @@
     </button>
   </div>
 
+  <LoadError v-if="loadError" :message="loadError" :retrying="loading" @retry="load" />
   <p v-if="error" class="error" role="alert">{{ error }}</p>
 
   <FoodPicker
@@ -76,7 +77,8 @@
       </div>
     </section>
 
-    <div v-if="loaded && !items.length && !error" class="empty-hint">
+    <LoadingHint v-if="!loaded && !loadError">Ouverture du frigo…</LoadingHint>
+    <div v-else-if="loaded && !items.length" class="empty-hint">
       <p>Ton frigo est vide pour l'instant.</p>
       <button type="button" @click="mode = 'ajouter'">➕ Ajouter des aliments</button>
     </div>
@@ -150,9 +152,15 @@ import { categoryLabelOf, groupByCategory } from '../categories'
 import { foodOf, parseQuantity, stepQuantity } from '../ingredients'
 import { daysUntil, expiryLabel, expiryLevel, isExpiringSoon } from '../expiry'
 import { showToast } from '../toast'
+import { errorMessage } from '../services/errors'
+import LoadError from '../components/LoadError.vue'
+import LoadingHint from '../components/LoadingHint.vue'
 
 const items = ref([])
 const loaded = ref(false)
+const loading = ref(false)
+// Echec du chargement du frigo (ecran inutilisable) ; error = echec d'une action ponctuelle
+const loadError = ref('')
 const error = ref('')
 // Ingredients dont la quantite est en cours d'enregistrement : evite deux -/+ partis de la meme valeur
 const busyIds = reactive(new Set())
@@ -170,14 +178,16 @@ const expiringSoon = computed(() => items.value
   .sort((a, b) => daysUntil(a.expiresOn) - daysUntil(b.expiresOn)))
 
 async function load() {
+  loading.value = true
   try {
     items.value = await api.getFridgeItems()
-    error.value = ''
-    if (!items.value.length) mode.value = 'ajouter'
-  } catch {
-    error.value = 'Impossible de charger le frigo pour le moment.'
-  } finally {
+    loadError.value = ''
+    if (!loaded.value && !items.value.length) mode.value = 'ajouter'
     loaded.value = true
+  } catch (e) {
+    loadError.value = errorMessage(e, 'Impossible de charger le frigo pour le moment.')
+  } finally {
+    loading.value = false
   }
 }
 
@@ -196,8 +206,8 @@ async function undoAdd(item) {
   try {
     await api.deleteFridgeItem(item.id)
     items.value = items.value.filter(i => i.id !== item.id)
-  } catch {
-    error.value = `Impossible de retirer « ${item.name} ».`
+  } catch (e) {
+    error.value = errorMessage(e, `Impossible de retirer « ${item.name} ».`)
   }
 }
 
@@ -214,9 +224,9 @@ async function consume(item) {
       shoppingItem ? `${item.name} fini · ajouté aux courses` : `${item.name} fini · déjà sur la liste de courses`,
       { action: () => undoConsume(item, shoppingItem) }
     )
-  } catch {
+  } catch (e) {
     items.value.push(item)
-    error.value = `Impossible de retirer « ${item.name} » pour le moment.`
+    error.value = errorMessage(e, `Impossible de retirer « ${item.name} » pour le moment.`)
   } finally {
     busyIds.delete(item.id)
   }
@@ -233,14 +243,14 @@ async function undoConsume(item, shoppingItem) {
     })
     items.value.push(restored)
     if (shoppingItem) await api.deleteShoppingItem(shoppingItem.id)
-  } catch {
-    error.value = `Impossible d'annuler pour « ${item.name} ».`
+  } catch (e) {
+    error.value = errorMessage(e, `Impossible d'annuler pour « ${item.name} ».`)
     await load()
   }
 }
 
 // Enregistre l'ingredient avec les champs modifies (le PUT remplace tout : on renvoie le reste tel quel)
-async function save(item, changes, errorMessage) {
+async function save(item, changes, failureMessage) {
   busyIds.add(item.id)
   try {
     const updated = await api.updateFridgeItem(item.id, {
@@ -251,8 +261,8 @@ async function save(item, changes, errorMessage) {
       ...changes
     })
     Object.assign(item, updated)
-  } catch {
-    error.value = errorMessage
+  } catch (e) {
+    error.value = errorMessage(e, failureMessage)
   } finally {
     busyIds.delete(item.id)
   }

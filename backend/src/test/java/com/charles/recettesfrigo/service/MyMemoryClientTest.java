@@ -97,7 +97,7 @@ class MyMemoryClientTest {
                         MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> new MyMemoryClient("", builder).translateToFrench(List.of("Salt")))
-                .isInstanceOf(IllegalStateException.class);
+                .isInstanceOf(MyMemoryClient.TranslationUnavailableException.class);
     }
 
     @Test

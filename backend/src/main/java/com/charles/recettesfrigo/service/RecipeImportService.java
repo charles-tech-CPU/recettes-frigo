@@ -17,9 +17,12 @@ import java.util.regex.Pattern;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
@@ -35,6 +38,8 @@ import org.springframework.web.client.RestClientResponseException;
  */
 @Service
 public class RecipeImportService {
+
+    private static final Logger log = LoggerFactory.getLogger(RecipeImportService.class);
 
     // "200 g de carottes", "2 c. à soupe d'huile", "3 oeufs" -> quantite + nom
     private static final Pattern QUANTITY = Pattern.compile(
@@ -65,10 +70,19 @@ public class RecipeImportService {
         try {
             response = restClient.get().uri(uri).retrieve().toEntity(byte[].class);
         } catch (RestClientResponseException ex) {
+            log.warn(
+                    "Import de recette : {} a repondu {}",
+                    uri,
+                    ex.getStatusCode().value());
             throw new RecipeImportException("Impossible d'ouvrir cette page (le site a répondu "
                     + ex.getStatusCode().value() + ").");
+        } catch (ResourceAccessException ex) {
+            log.warn("Import de recette : {} injoignable ou trop lent : {}", uri, ex.getMessage());
+            throw new RecipeImportException(
+                    "Impossible d'ouvrir cette page : le site est injoignable ou met trop de temps à répondre.");
         } catch (RestClientException ex) {
-            throw new RecipeImportException("Impossible d'ouvrir cette page (site injoignable).");
+            log.warn("Import de recette : lecture de {} impossible : {}", uri, ex.toString());
+            throw new RecipeImportException("Impossible d'ouvrir cette page (réponse illisible).");
         }
         // Octets bruts : l'encodage vient de l'en-tete HTTP s'il le precise, sinon jsoup
         // le lit dans la page (<meta charset>), UTF-8 par defaut. Lire en String ici
@@ -81,6 +95,7 @@ public class RecipeImportService {
         try {
             return parse(Jsoup.parse(new ByteArrayInputStream(body), charset, uri.toString()), uri.toString());
         } catch (IOException ex) {
+            log.warn("Import de recette : page {} illisible (charset {}) : {}", uri, charset, ex.toString());
             throw new RecipeImportException("Page illisible.");
         }
     }
@@ -95,12 +110,15 @@ public class RecipeImportService {
             try {
                 recipe = findRecipe(objectMapper.readTree(script.data()));
             } catch (JsonProcessingException ex) {
-                continue; // bloc JSON-LD mal forme : on essaie le suivant
+                // bloc JSON-LD mal forme : on essaie le suivant
+                log.debug("Import de recette : bloc JSON-LD illisible sur {} : {}", url, ex.getOriginalMessage());
+                continue;
             }
             if (recipe != null && !text(recipe.get("name")).isEmpty()) {
                 return toDto(recipe, url);
             }
         }
+        log.info("Import de recette : aucun bloc schema.org Recipe sur {}", url);
         throw new RecipeImportException(
                 "Aucune recette lisible sur cette page : le site ne publie pas sa recette sous forme structurée. "
                         + "Tu peux la saisir à la main.");

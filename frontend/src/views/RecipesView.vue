@@ -21,11 +21,20 @@
     </button>
   </div>
 
-  <p v-if="error" style="color:#ff6b6b">{{ error }}</p>
-  <p v-if="!loading && !error && !suggestions.length" class="empty-hint">
-    Aucune suggestion pour l'instant — ajoute des ingrédients dans "Mon frigo", ou réessaie.
-  </p>
-  <p v-else-if="!loading && suggestions.length && !visible.length" class="empty-hint">
+  <LoadError v-if="loadError" :message="loadError" :retrying="loading" @retry="load" />
+  <p v-if="error" class="error" role="alert">{{ error }}</p>
+  <LoadingHint v-if="loading && !suggestions.length">
+    Recherche de recettes avec ce qu'il y a dans ton frigo… (jusqu'à une minute si TheMealDB est lent)
+  </LoadingHint>
+  <template v-else-if="loaded && !loading && !suggestions.length">
+    <p v-if="fridgeEmpty" class="empty-hint">
+      Ton frigo est vide : ajoute des ingrédients dans <router-link to="/frigo">Mon frigo</router-link> pour voir des recettes.
+    </p>
+    <p v-else class="empty-hint">
+      Aucune recette trouvée avec les ingrédients de ton frigo — ajoutes-en d'autres, ou réessaie plus tard.
+    </p>
+  </template>
+  <p v-else-if="loaded && suggestions.length && !visible.length" class="empty-hint">
     Aucune recette ne correspond à ces filtres.
   </p>
 
@@ -70,6 +79,9 @@ import RecipePanel from '../components/RecipePanel.vue'
 import { fromCustom, fromMealDb } from '../recipes'
 import { daysUntil, isExpiringSoon } from '../expiry'
 import { useFavorites } from '../favorites'
+import { errorMessage } from '../services/errors'
+import LoadError from '../components/LoadError.vue'
+import LoadingHint from '../components/LoadingHint.vue'
 
 // Filtres cumulables ; ?filtre=a,b dans l'adresse (lien "A consommer vite" du frigo)
 const FILTERS = [
@@ -95,9 +107,17 @@ const detail = ref(null)
 // Ingredients manquants de la recette ouverte (pour la liste de courses)
 const detailMissing = ref(null)
 const loading = ref(false)
+// Suggestions chargees au moins une fois (distingue "pas encore charge" de "aucune suggestion")
+const loaded = ref(false)
+// Echec du chargement des suggestions ; error = echec a l'ouverture d'une recette
+const loadError = ref('')
 const error = ref('')
 // Recette en cours d'ouverture ("source:id") : une seule a la fois
 const opening = ref(null)
+
+// Frigo connu et vide : l'absence de suggestion vient de la, pas de TheMealDB
+const fridgeLoaded = ref(false)
+const fridgeEmpty = computed(() => fridgeLoaded.value && !fridgeItems.value.length)
 
 // Ingredients du frigo perimes ou perimant bientot, par id
 const expiringById = computed(() => new Map(fridgeItems.value.filter(isExpiringSoon).map(i => [i.id, i])))
@@ -125,22 +145,28 @@ function toggleFilter(key) {
 
 // Apres "J'ai cuisine ca" : la mise en avant de ce qui perime suit le frigo
 async function refreshFridge() {
+  // echec deja journalise par le client API : on garde la mise en avant precedente
   fridgeItems.value = await api.getFridgeItems().catch(() => fridgeItems.value)
 }
 
 async function load() {
   loading.value = true
+  loadError.value = ''
   error.value = ''
   try {
     const [found, fridge] = await Promise.all([
       api.getSuggestions(12),
-      // sans le frigo, on perd seulement la mise en avant de ce qui perime
-      api.getFridgeItems().catch(() => [])
+      // sans le frigo, on perd seulement la mise en avant de ce qui perime (echec journalise par le client API)
+      api.getFridgeItems().catch(() => null)
     ])
     suggestions.value = found
-    fridgeItems.value = fridge
+    if (fridge) {
+      fridgeItems.value = fridge
+      fridgeLoaded.value = true
+    }
+    loaded.value = true
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Impossible de récupérer des suggestions pour le moment.'
+    loadError.value = errorMessage(e, 'Impossible de récupérer des suggestions pour le moment.')
   } finally {
     loading.value = false
   }
@@ -156,7 +182,7 @@ async function openDetail(suggestion) {
       : fromMealDb(await api.getRecipeDetail(suggestion.id))
     detailMissing.value = suggestion.missingIngredients
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Impossible de récupérer cette recette.'
+    error.value = errorMessage(e, 'Impossible de récupérer cette recette.')
   } finally {
     opening.value = null
   }

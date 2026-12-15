@@ -203,7 +203,7 @@ class RecipeSuggestionServiceTest {
         when(fridgeItemRepository.findAll()).thenReturn(List.of(item("Poulet")));
         when(client.filterByIngredient(anyString())).thenThrow(new TheMealDbUnavailableException("ko", null));
 
-        assertThatThrownBy(() -> service.suggestFromFridge(12)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> service.suggestFromFridge(12)).isInstanceOf(ServiceUnavailableException.class);
     }
 
     @Test

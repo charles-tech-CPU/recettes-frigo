@@ -1,20 +1,31 @@
 import { reactive } from 'vue'
 import api from './services/api'
+import { errorMessage } from './services/errors'
 
 // Recettes favorites, partagees par tous les ecrans : chargees une fois, tenues a jour
 // a chaque ajout/retrait. Une recette = { key: "mealdb:<id>" | "perso:<id>", title, imageUrl }.
-const state = reactive({ list: [], loaded: false })
+// error : echec du chargement (affiche dans "Mes recettes", le reste de l'appli marche sans)
+const state = reactive({ list: [], loaded: false, loading: false, error: '' })
 let loading = null
 
 function ensureLoaded() {
-  if (state.loaded || loading) return
+  if (state.loaded || loading) return loading
+  state.loading = true
   loading = api.getFavorites()
     .then(list => {
       state.list = list
       state.loaded = true
+      state.error = ''
     })
-    .catch(() => {}) // sans favoris, le reste de l'appli marche : on reessaiera au prochain ecran
-    .finally(() => { loading = null })
+    .catch(e => {
+      // appel deja journalise par le client API ; on reessaiera au prochain ecran
+      state.error = errorMessage(e, 'Impossible de charger tes favoris.')
+    })
+    .finally(() => {
+      loading = null
+      state.loading = false
+    })
+  return loading
 }
 
 function isFavorite(key) {
@@ -33,5 +44,5 @@ async function toggle(recipe) {
 
 export function useFavorites() {
   ensureLoaded()
-  return { favorites: state, isFavorite, toggle }
+  return { favorites: state, isFavorite, toggle, reloadFavorites: ensureLoaded }
 }

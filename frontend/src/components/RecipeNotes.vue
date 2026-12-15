@@ -1,7 +1,12 @@
 <template>
   <section class="notes">
     <h3>📝 Mes notes</h3>
-    <p v-if="!notes.length" class="muted">
+    <p v-if="loading && !loaded" class="muted">Chargement des notes…</p>
+    <p v-else-if="loadError" class="error" role="alert">
+      {{ loadError }}
+      <button type="button" class="secondary retry" @click="load">↻ Réessayer</button>
+    </p>
+    <p v-else-if="!notes.length" class="muted">
       Aucune note pour l'instant. Garde ici tes astuces : cuisson, temps, variantes…
     </p>
     <ul v-else class="note-list">
@@ -30,6 +35,7 @@
 <script setup>
 import { ref, watch } from 'vue'
 import api from '../services/api'
+import { errorMessage } from '../services/errors'
 
 const props = defineProps({
   // "mealdb:<id>" ou "perso:<id>"
@@ -37,16 +43,24 @@ const props = defineProps({
 })
 
 const notes = ref([])
+// false tant que les notes ne sont pas chargees : ni "aucune note" ni liste a afficher
+const loaded = ref(false)
+const loading = ref(false)
+const loadError = ref('')
 const draft = ref('')
 const saving = ref(false)
 const error = ref('')
 
 async function load() {
-  error.value = ''
+  loading.value = true
+  loadError.value = ''
   try {
     notes.value = await api.getNotes(props.recipeKey)
-  } catch {
-    error.value = 'Impossible de charger les notes.'
+    loaded.value = true
+  } catch (e) {
+    loadError.value = errorMessage(e, 'Impossible de charger les notes.')
+  } finally {
+    loading.value = false
   }
 }
 
@@ -59,7 +73,7 @@ async function add() {
     draft.value = ''
     await load()
   } catch (e) {
-    error.value = e.response?.data?.error ?? "Impossible d'enregistrer la note."
+    error.value = errorMessage(e, "Impossible d'enregistrer la note.")
   } finally {
     saving.value = false
   }
@@ -68,8 +82,8 @@ async function add() {
 async function remove(note) {
   try {
     await api.deleteNote(note.id)
-  } catch {
-    error.value = 'Impossible de supprimer la note.'
+  } catch (e) {
+    error.value = errorMessage(e, 'Impossible de supprimer la note.')
     return
   }
   await load()
@@ -105,4 +119,5 @@ watch(() => props.recipeKey, load, { immediate: true })
 .note-form textarea { flex: 1; min-width: 200px; resize: vertical; font-family: inherit; }
 .note-form button:disabled { opacity: 0.5; }
 .error { color: #ff6b6b; margin: 8px 0 0; }
+.retry { margin-left: 8px; }
 </style>

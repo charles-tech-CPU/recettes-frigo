@@ -98,7 +98,8 @@ class RecipeTranslationServiceTest {
 
     @Test
     void listeQuotaAtteintLesRecettesRestentEnAnglais() {
-        when(translator.translateToFrench(anyList())).thenThrow(new IllegalStateException("quota"));
+        when(translator.translateToFrench(anyList()))
+                .thenThrow(new MyMemoryClient.TranslationUnavailableException("quota"));
 
         Map<String, TranslatedMeal> result = service.translateSummaries(Map.of("1", soup()));
 
@@ -153,7 +154,8 @@ class RecipeTranslationServiceTest {
 
     @Test
     void detailSansAucuneTraductionResteEnAnglais() {
-        when(translator.translateToFrench(anyList())).thenThrow(new IllegalStateException("quota"));
+        when(translator.translateToFrench(anyList()))
+                .thenThrow(new MyMemoryClient.TranslationUnavailableException("quota"));
 
         TranslatedMeal result = service.translateFull("1", soup());
 

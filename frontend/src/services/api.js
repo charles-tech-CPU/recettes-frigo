@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { describeFailure } from './errors'
 
 // L'API tourne sur la meme machine que la page : on reprend l'hote courant pour
 // que l'appli marche aussi depuis un autre appareil du reseau local.
@@ -10,7 +11,29 @@ const API_BASE_URL = window.location.protocol === 'https:'
   ? `https://${window.location.hostname}:${PORT_API_HTTPS}/api`
   : `http://${window.location.hostname}:${PORT_API_HTTP}/api`
 
-const client = axios.create({ baseURL: API_BASE_URL })
+// Delais maximum (ms) : au-dela, l'appel est abandonne avec un message clair plutot que
+// de laisser l'ecran bloque sur un reseau instable. Les appels qui passent par TheMealDB,
+// MyMemory ou un site de recettes ont plus de marge : le serveur enchaine plusieurs requetes
+// externes (une par ingredient du frigo pour les suggestions).
+export const TIMEOUTS = {
+  default: 15000,
+  suggestions: 90000,
+  recipeDetail: 60000,
+  fridgeUsage: 30000,
+  import: 30000
+}
+
+const client = axios.create({ baseURL: API_BASE_URL, timeout: TIMEOUTS.default })
+
+// Aucun echec silencieux : chaque appel rate est journalise (appel, parametres, resultat),
+// meme quand l'ecran choisit de continuer sans (favoris, mise en avant de ce qui perime...)
+client.interceptors.response.use(
+  response => response,
+  error => {
+    console.error(describeFailure(error))
+    return Promise.reject(error)
+  }
+)
 
 export default {
   getFridgeItems() {
@@ -30,14 +53,14 @@ export default {
     return client.post(`/fridge-items/${id}/consume`).then(r => r.data)
   },
   getSuggestions(limit = 12) {
-    return client.get('/recipes/suggestions', { params: { limit } }).then(r => r.data)
+    return client.get('/recipes/suggestions', { params: { limit }, timeout: TIMEOUTS.suggestions }).then(r => r.data)
   },
   getRecipeDetail(mealId) {
-    return client.get(`/recipes/${mealId}`).then(r => r.data)
+    return client.get(`/recipes/${mealId}`, { timeout: TIMEOUTS.recipeDetail }).then(r => r.data)
   },
   // Ingredients du frigo qu'utilise une recette : recipeKey = "mealdb:<id>" ou "perso:<id>"
   getFridgeUsage(recipeKey) {
-    return client.get('/recipes/fridge-usage', { params: { recipe: recipeKey } }).then(r => r.data)
+    return client.get('/recipes/fridge-usage', { params: { recipe: recipeKey }, timeout: TIMEOUTS.fridgeUsage }).then(r => r.data)
   },
 
   // Recettes perso (eventuellement Thermomix)
@@ -58,7 +81,7 @@ export default {
   },
   // Recette lue sur la page d'un lien, non enregistree : pre-remplit le formulaire
   importRecipe(url) {
-    return client.post('/my-recipes/import', { url }).then(r => r.data)
+    return client.post('/my-recipes/import', { url }, { timeout: TIMEOUTS.import }).then(r => r.data)
   },
 
   // Notes sur une recette : recipeKey = "mealdb:<id>" ou "perso:<id>"

@@ -29,7 +29,8 @@
         <button type="button" class="secondary" :disabled="addingToList" @click="addToShoppingList">
           🛒 {{ missing ? `Ajouter ${shoppingCandidates.length > 1 ? `les ${shoppingCandidates.length} manquants` : 'le manquant'} à la liste de courses` : 'Ajouter les ingrédients à la liste de courses' }}
         </button>
-        <p v-if="shoppingMessage" class="shopping-message">
+        <p v-if="shoppingError" class="shopping-message error" role="alert">{{ shoppingError }}</p>
+        <p v-else-if="shoppingMessage" class="shopping-message">
           {{ shoppingMessage }} <router-link to="/courses">Voir la liste →</router-link>
         </p>
       </div>
@@ -63,6 +64,7 @@ import RecipeNotes from './RecipeNotes.vue'
 import { computed, ref } from 'vue'
 import api from '../services/api'
 import { formatTm } from '../recipes'
+import { errorMessage } from '../services/errors'
 
 const props = defineProps({
   // Recette au format de fromMealDb / fromCustom (src/recipes.js)
@@ -74,6 +76,7 @@ const emit = defineEmits(['close', 'fridge-changed'])
 
 const addingToList = ref(false)
 const shoppingMessage = ref('')
+const shoppingError = ref('')
 
 // Ce qui part dans la liste de courses : les manquants si on les connait, sinon tous les ingredients
 const shoppingCandidates = computed(() => {
@@ -91,13 +94,14 @@ const shoppingCandidates = computed(() => {
 async function addToShoppingList() {
   addingToList.value = true
   shoppingMessage.value = ''
+  shoppingError.value = ''
   try {
     const added = await api.addShoppingItems(shoppingCandidates.value)
     shoppingMessage.value = added.length
       ? `${added.length} article${added.length > 1 ? 's' : ''} ajouté${added.length > 1 ? 's' : ''}.`
       : 'Tout est déjà dans la liste.'
-  } catch {
-    shoppingMessage.value = "Impossible d'ajouter à la liste de courses."
+  } catch (e) {
+    shoppingError.value = errorMessage(e, "Impossible d'ajouter à la liste de courses.")
   } finally {
     addingToList.value = false
   }
@@ -108,6 +112,7 @@ async function addToShoppingList() {
 .panel-header h2 { margin: 0; }
 .shopping { margin-top: 12px; }
 .shopping-message { margin: 8px 0 0; font-size: 14px; color: #4ade80; }
+.shopping-message.error { color: #ff6b6b; }
 .header-actions { display: flex; gap: 8px; flex-shrink: 0; margin-left: 10px; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .tag {

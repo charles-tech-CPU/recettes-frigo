@@ -35,6 +35,7 @@
 import { ref } from 'vue'
 import api from '../services/api'
 import { stepQuantity } from '../ingredients'
+import { errorMessage } from '../services/errors'
 
 const props = defineProps({
   // "mealdb:<id>" ou "perso:<id>"
@@ -66,7 +67,7 @@ async function start() {
   try {
     rows.value = (await api.getFridgeUsage(props.recipeKey)).map(toRow)
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Impossible de retrouver les ingrédients du frigo utilisés.'
+    error.value = errorMessage(e, 'Impossible de retrouver les ingrédients du frigo utilisés.')
     open.value = false
   } finally {
     loading.value = false
@@ -97,8 +98,11 @@ async function apply() {
         removed ? `${removed} ingrédient${removed > 1 ? 's' : ''} fini${removed > 1 ? 's' : ''}, ajouté${removed > 1 ? 's' : ''} aux courses` : null
       ].filter(Boolean).join(', ')}.`
       : 'Rien à changer dans le frigo.'
-  } catch {
-    error.value = 'Le frigo n\'a été mis à jour qu\'en partie : vérifie dans « Mon frigo ».'
+  } catch (e) {
+    // Rien n'a change si le premier appel a echoue : ne pas parler de mise a jour partielle
+    error.value = updated || removed
+      ? errorMessage(e, 'Le frigo n\'a été mis à jour qu\'en partie : vérifie dans « Mon frigo ».')
+      : errorMessage(e, 'Impossible de mettre à jour le frigo pour le moment : rien n\'a été modifié.')
   } finally {
     saving.value = false
     if (updated || removed) emit('fridge-changed')

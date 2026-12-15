@@ -49,7 +49,7 @@ public class TheMealDbClient {
             return (response != null && response.meals() != null) ? response.meals() : List.of();
         } catch (RestClientException ex) {
             throw new TheMealDbUnavailableException(
-                    "Impossible d'interroger TheMealDB pour l'ingredient '" + englishIngredient + "'.", ex);
+                    "Impossible d'interroger TheMealDB pour l'ingrédient « " + englishIngredient + " ».", ex);
         }
     }
 
@@ -69,7 +69,7 @@ public class TheMealDbClient {
             return response.meals().get(0);
         } catch (RestClientException ex) {
             throw new TheMealDbUnavailableException(
-                    "Impossible de recuperer le detail de la recette " + mealId + ".", ex);
+                    "Impossible de récupérer le détail de la recette " + mealId + ".", ex);
         }
     }
 

@@ -17,6 +17,15 @@
       <p v-if="importMessage" :class="importOk ? 'ok' : 'error'">{{ importMessage }}</p>
     </section>
 
+    <LoadingHint v-if="loadingRecipe && !form">Chargement de la recette…</LoadingHint>
+    <LoadError
+      v-if="loadError"
+      :message="loadError"
+      :retrying="loadingRecipe"
+      :retryable="!recipeMissing"
+      @retry="loadRecipe"
+    />
+
     <form v-if="form" @submit.prevent="save">
       <section class="card">
         <label for="title">Titre</label>
@@ -96,12 +105,20 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '../services/api'
 import { TM_SPEEDS, TM_TEMPERATURES } from '../recipes'
+import { errorMessage } from '../services/errors'
+import LoadError from '../components/LoadError.vue'
+import LoadingHint from '../components/LoadingHint.vue'
 
 const route = useRoute()
 const router = useRouter()
 
 const isNew = computed(() => !route.params.id)
 const form = ref(null)
+// Chargement de la recette a modifier : en cours / echec (avec "Réessayer")
+const loadingRecipe = ref(false)
+const loadError = ref('')
+// 404 : rien a reessayer
+const recipeMissing = ref(false)
 const error = ref('')
 const saving = ref(false)
 const importUrl = ref('')
@@ -160,7 +177,7 @@ async function importFromUrl() {
     importMessage.value = `« ${recipe.title} » importée : vérifie et corrige si besoin, puis enregistre.`
   } catch (e) {
     importOk.value = false
-    importMessage.value = e.response?.data?.error ?? 'Import impossible.'
+    importMessage.value = errorMessage(e, 'Import impossible.')
   } finally {
     importing.value = false
   }
@@ -185,22 +202,31 @@ async function save() {
     }
     router.push('/mes-recettes')
   } catch (e) {
-    error.value = e.response?.data?.error ?? "Impossible d'enregistrer : vérifie le titre et les champs."
+    error.value = errorMessage(e, "Impossible d'enregistrer : vérifie le titre et les champs.")
   } finally {
     saving.value = false
   }
 }
 
-onMounted(async () => {
-  if (isNew.value) {
-    form.value = emptyRecipe()
-    return
-  }
+async function loadRecipe() {
+  loadingRecipe.value = true
+  loadError.value = ''
   try {
     form.value = toForm(await api.getMyRecipe(route.params.id))
-  } catch {
-    error.value = 'Recette introuvable.'
+  } catch (e) {
+    // 404 : la recette n'existe plus ; sinon (reseau, serveur) elle existe peut-etre, on propose de reessayer
+    recipeMissing.value = e.response?.status === 404
+    loadError.value = recipeMissing.value
+      ? "Cette recette n'existe plus (supprimée ?)."
+      : errorMessage(e, 'Impossible de charger cette recette pour le moment.')
+  } finally {
+    loadingRecipe.value = false
   }
+}
+
+onMounted(() => {
+  if (isNew.value) form.value = emptyRecipe()
+  else loadRecipe()
 })
 </script>
 
