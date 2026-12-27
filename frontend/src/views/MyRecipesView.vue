@@ -17,6 +17,19 @@
     @retry="reloadFavorites"
   />
 
+  <!-- Filtre : n'afficher que les favoris (recettes perso et TheMealDB) -->
+  <div v-if="favorites.list.length || onlyFavorites" class="filters">
+    <button
+      type="button"
+      :class="onlyFavorites ? '' : 'secondary'"
+      :aria-pressed="onlyFavorites"
+      @click="onlyFavorites = !onlyFavorites"
+    >♥ Favoris seulement</button>
+  </div>
+
+  <p v-if="onlyFavorites && !favorites.list.length" class="empty-hint">
+    Aucun favori pour l'instant : touche le cœur d'une recette pour l'ajouter.
+  </p>
   <section v-if="favorites.list.length" class="favorites">
     <h3>♥ Mes favoris</h3>
     <div class="recipe-grid">
@@ -38,30 +51,32 @@
         </div>
       </div>
     </div>
-    <h3 class="all-title">Toutes mes recettes</h3>
+    <h3 v-if="!onlyFavorites" class="all-title">Toutes mes recettes</h3>
   </section>
-  <LoadingHint v-if="!loaded && !loadError">Chargement de tes recettes…</LoadingHint>
-  <p v-else-if="loaded && !recipes.length" class="empty-hint">
-    Aucune recette perso pour l'instant — crée la première avec "+ Nouvelle recette".
-  </p>
+  <template v-if="!onlyFavorites">
+    <LoadingHint v-if="!loaded && !loadError">Chargement de tes recettes…</LoadingHint>
+    <p v-else-if="loaded && !recipes.length" class="empty-hint">
+      Aucune recette perso pour l'instant — crée la première avec "+ Nouvelle recette".
+    </p>
 
-  <div class="recipe-grid">
-    <div v-for="r in recipes" :key="r.id" class="recipe-card" @click="detail = fromCustom(r)">
-      <FavoriteButton on-card :recipe="{ key: `perso:${r.id}`, title: r.title, imageUrl: r.imageUrl }" />
-      <img v-if="r.imageUrl" :src="r.imageUrl" :alt="r.title" />
-      <div v-else class="no-image"><CategoryIcon name="autres" /></div>
-      <div class="content">
-        <div class="badges">
-          <span v-if="r.thermomix" class="tm-badge">Thermomix</span>
-          <span v-if="r.category" class="match-badge">{{ r.category }}</span>
-        </div>
-        <div class="title">{{ r.title }}</div>
-        <div class="missing">
-          {{ r.ingredients.length }} ingrédient(s)<span v-if="r.totalTimeMinutes"> · {{ formatDuration(r.totalTimeMinutes) }}</span>
+    <div class="recipe-grid">
+      <div v-for="r in recipes" :key="r.id" class="recipe-card" @click="detail = fromCustom(r)">
+        <FavoriteButton on-card :recipe="{ key: `perso:${r.id}`, title: r.title, imageUrl: r.imageUrl }" />
+        <img v-if="r.imageUrl" :src="r.imageUrl" :alt="r.title" />
+        <div v-else class="no-image"><CategoryIcon name="autres" /></div>
+        <div class="content">
+          <div class="badges">
+            <span v-if="r.thermomix" class="tm-badge">Thermomix</span>
+            <span v-if="r.category" class="match-badge">{{ r.category }}</span>
+          </div>
+          <div class="title">{{ r.title }}</div>
+          <div class="missing">
+            {{ r.ingredients.length }} ingrédient(s)<span v-if="r.totalTimeMinutes"> · {{ formatDuration(r.totalTimeMinutes) }}</span>
+          </div>
         </div>
       </div>
     </div>
-  </div>
+  </template>
 
   <RecipePanel v-if="detail" :recipe="detail" @close="detail = null">
     <template #actions>
@@ -98,6 +113,7 @@ const error = ref('')
 const { favorites, reloadFavorites } = useFavorites()
 // Favori en cours d'ouverture (recipeKey) : une recette TheMealDB est rechargee et traduite
 const opening = ref(null)
+const onlyFavorites = ref(false)
 
 async function load() {
   loading.value = true
@@ -160,6 +176,7 @@ onMounted(load)
 }
 .no-image :deep(.category-icon) { width: 45%; height: 45%; }
 .panel-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0 4px; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 0; }
 .favorites h3 { margin: 18px 0 0; }
 .favorites .all-title { margin-top: 28px; }
 .recipe-card.opening { opacity: 0.7; cursor: progress; }
