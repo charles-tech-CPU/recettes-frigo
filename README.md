@@ -72,7 +72,12 @@ remonter des recettes TheMealDB.
 ### Favoris, filtres, courses et "J'ai cuisiné ça"
 
 - **Favoris** : un cœur sur chaque recette (TheMealDB ou perso), retrouvées
-  en tête de "Mes recettes".
+  en tête de "Mes recettes", avec un filtre "♥ Favoris seulement".
+- **Mes réalisations** : dans le détail d'une recette, une ou plusieurs
+  photos prises au téléphone ou à la tablette ("📷 Prendre une photo" ouvre
+  l'appareil, "🖼️ Choisir des photos" la galerie). L'écran les réduit
+  (1600 px, JPEG) avant l'envoi ; elles sont gardées en base
+  (`recipe_photo`), supprimées avec la recette perso.
 - **Filtres** sur les suggestions : "J'ai tout", Favoris, Mes recettes,
   Thermomix, "Écoule ce qui périme". Les recettes qui utilisent un
   ingrédient qui périme bientôt passent en tête.
@@ -136,6 +141,10 @@ départ à titre d'exemple). L'API démarre sur `http://localhost:8085`.
 | GET | `/api/recipe-notes?recipe=mealdb:52772` | Notes d'une recette (`mealdb:<id>` ou `perso:<id>`) |
 | POST | `/api/recipe-notes` | Ajouter une note |
 | DELETE | `/api/recipe-notes/{id}` | Supprimer une note |
+| GET | `/api/recipe-photos?recipe=perso:3` | Photos d'une recette (sans les images) |
+| POST | `/api/recipe-photos` | Ajouter des photos (multipart : `recipe`, un ou plusieurs `files`, 10 au plus, 8 Mo chacune) |
+| GET | `/api/recipe-photos/{id}/image` | L'image d'une photo |
+| DELETE | `/api/recipe-photos/{id}` | Supprimer une photo |
 
 Compilation, tests (`mvn verify`) et appels réels à TheMealDB vérifiés :
 le format des réponses `filter.php`/`lookup.php` correspond bien au code.

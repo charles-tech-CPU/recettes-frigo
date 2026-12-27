@@ -22,6 +22,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 /**
  * Toutes les erreurs de l'API au meme format : {"error": "<message en francais>"} avec un
@@ -88,6 +89,12 @@ public class ApiExceptionHandler {
                 request.getRequestURI(),
                 ex.getMostSpecificCause().getMessage());
         return error(HttpStatus.CONFLICT, "Cet élément existe déjà ou est encore utilisé ailleurs.");
+    }
+
+    /** Photos au-dela de spring.servlet.multipart (8 Mo par photo, 40 Mo par envoi). */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, String>> handleTooLarge(MaxUploadSizeExceededException ex) {
+        return error(HttpStatus.PAYLOAD_TOO_LARGE, "Photos trop lourdes : envoie-les en plusieurs fois.");
     }
 
     /** PostgreSQL arrete, injoignable ou sature : 503 explicite plutot qu'une 500. */

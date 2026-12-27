@@ -52,6 +52,8 @@
 
       <CookedSection :recipe-key="recipe.key" @fridge-changed="emit('fridge-changed')" />
 
+      <RecipePhotos :recipe-key="recipe.key" />
+
       <RecipeNotes :recipe-key="recipe.key" />
     </div>
   </div>
@@ -61,6 +63,7 @@
 import CookedSection from './CookedSection.vue'
 import FavoriteButton from './FavoriteButton.vue'
 import RecipeNotes from './RecipeNotes.vue'
+import RecipePhotos from './RecipePhotos.vue'
 import { computed, ref } from 'vue'
 import api from '../services/api'
 import { formatTm } from '../recipes'

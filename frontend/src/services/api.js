@@ -20,7 +20,8 @@ export const TIMEOUTS = {
   suggestions: 90000,
   recipeDetail: 60000,
   fridgeUsage: 30000,
-  import: 30000
+  import: 30000,
+  photos: 60000
 }
 
 const client = axios.create({ baseURL: API_BASE_URL, timeout: TIMEOUTS.default })
@@ -93,6 +94,23 @@ export default {
   },
   deleteNote(id) {
     return client.delete(`/recipe-notes/${id}`)
+  },
+
+  // Photos d'une recette realisee : liste sans les images, envoi multipart (fichiers deja reduits)
+  getPhotos(recipeKey) {
+    return client.get('/recipe-photos', { params: { recipe: recipeKey } }).then(r => r.data)
+  },
+  addPhotos(recipeKey, blobs) {
+    const form = new FormData()
+    form.append('recipe', recipeKey)
+    blobs.forEach((blob, i) => form.append('files', blob, `photo-${i + 1}.jpg`))
+    return client.post('/recipe-photos', form, { timeout: TIMEOUTS.photos }).then(r => r.data)
+  },
+  photoUrl(id) {
+    return `${API_BASE_URL}/recipe-photos/${id}/image`
+  },
+  deletePhoto(id) {
+    return client.delete(`/recipe-photos/${id}`)
   },
 
   // Favoris : { recipeKey, title, imageUrl }

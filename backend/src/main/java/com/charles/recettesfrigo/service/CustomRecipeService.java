@@ -7,6 +7,7 @@ import com.charles.recettesfrigo.dto.CustomRecipeDto;
 import com.charles.recettesfrigo.repository.CustomRecipeRepository;
 import com.charles.recettesfrigo.repository.RecipeFavoriteRepository;
 import com.charles.recettesfrigo.repository.RecipeNoteRepository;
+import com.charles.recettesfrigo.repository.RecipePhotoRepository;
 import jakarta.persistence.EntityNotFoundException;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -19,14 +20,17 @@ public class CustomRecipeService {
     private final CustomRecipeRepository customRecipeRepository;
     private final RecipeNoteRepository recipeNoteRepository;
     private final RecipeFavoriteRepository recipeFavoriteRepository;
+    private final RecipePhotoRepository recipePhotoRepository;
 
     public CustomRecipeService(
             CustomRecipeRepository customRecipeRepository,
             RecipeNoteRepository recipeNoteRepository,
-            RecipeFavoriteRepository recipeFavoriteRepository) {
+            RecipeFavoriteRepository recipeFavoriteRepository,
+            RecipePhotoRepository recipePhotoRepository) {
         this.customRecipeRepository = customRecipeRepository;
         this.recipeNoteRepository = recipeNoteRepository;
         this.recipeFavoriteRepository = recipeFavoriteRepository;
+        this.recipePhotoRepository = recipePhotoRepository;
     }
 
     @Transactional(readOnly = true)
@@ -61,12 +65,13 @@ public class CustomRecipeService {
         return toDto(customRecipeRepository.save(recipe));
     }
 
-    /** Supprime aussi ses notes et son favori (pas de cle etrangere sur recipe_note ni recipe_favorite). */
+    /** Supprime aussi ses notes, son favori et ses photos (pas de cle etrangere vers custom_recipe). */
     @Transactional
     public void delete(Long id) {
         customRecipeRepository.deleteById(id);
         recipeNoteRepository.deleteByRecipeKey("perso:" + id);
         recipeFavoriteRepository.deleteById("perso:" + id);
+        recipePhotoRepository.deleteByRecipeKey("perso:" + id);
     }
 
     private CustomRecipe get(Long id) {

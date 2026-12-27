@@ -9,6 +9,11 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      # Photos de recettes : plusieurs a la fois, reduites par l'ecran avant l'envoi
+      max-file-size: 8MB
+      max-request-size: 40MB
 
 server:
   port: 8085

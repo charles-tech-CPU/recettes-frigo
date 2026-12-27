@@ -11,6 +11,7 @@ import com.charles.recettesfrigo.dto.CustomRecipeDto;
 import com.charles.recettesfrigo.repository.CustomRecipeRepository;
 import com.charles.recettesfrigo.repository.RecipeFavoriteRepository;
 import com.charles.recettesfrigo.repository.RecipeNoteRepository;
+import com.charles.recettesfrigo.repository.RecipePhotoRepository;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.List;
 import java.util.Optional;
@@ -31,6 +32,9 @@ class CustomRecipeServiceTest {
 
     @Mock
     private RecipeFavoriteRepository recipeFavoriteRepository;
+
+    @Mock
+    private RecipePhotoRepository recipePhotoRepository;
 
     @InjectMocks
     private CustomRecipeService service;
@@ -136,5 +140,6 @@ class CustomRecipeServiceTest {
         verify(customRecipeRepository).deleteById(4L);
         verify(recipeNoteRepository).deleteByRecipeKey("perso:4");
         verify(recipeFavoriteRepository).deleteById("perso:4");
+        verify(recipePhotoRepository).deleteByRecipeKey("perso:4");
     }
 }
